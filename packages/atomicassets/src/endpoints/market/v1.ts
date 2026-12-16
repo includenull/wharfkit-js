@@ -913,6 +913,8 @@ export class MarketV1APIClient {
         schema_name?: NameType[]
         template_id?: Int32Type[]
         hide_unlisted_templates?: boolean
+        /** Include listing counts and lowest sale prices on AtomicAssets API 2.8.0+. */
+        include_listings?: boolean
         ids?: UInt64Type[]
         lower_bound?: string
         upper_bound?: string
@@ -923,7 +925,13 @@ export class MarketV1APIClient {
         order?: 'asc' | 'desc'
         sort?: 'volume' | 'sales'
     }) {
-        const bodyParams = buildBodyParams(options)
+        const {include_listings, hide_unlisted_templates, ...filters} = options
+        const bodyParams = buildBodyParams(filters)
+        // Older indexers ignore native JSON booleans in POST filters.
+        if (include_listings !== undefined) bodyParams.include_listings = String(include_listings)
+        if (hide_unlisted_templates !== undefined) {
+            bodyParams.hide_unlisted_templates = String(hide_unlisted_templates)
+        }
 
         return this.client.call({
             path: `/atomicmarket/v1/stats/templates`,

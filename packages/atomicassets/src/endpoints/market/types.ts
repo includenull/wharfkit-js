@@ -10,6 +10,7 @@ import {
     BuyofferObject,
     CollectionObject,
     InventoryPrice,
+    ListingPrice,
     MarketAssetObject,
     Marketplace,
     OfferObject,
@@ -27,7 +28,6 @@ import {
     TemplateObject,
     TemplatePrice,
     Token,
-    TokenAmount,
     TransferObject,
 } from '../types'
 
@@ -46,7 +46,7 @@ export class TemplateStat extends Struct {
     /** Absent unless the server returned listing stats. Zero means unlisted. */
     @Struct.field(UInt64, {optional: true}) declare listing_count?: UInt64
     /** Full sale price, including the entire bundle. Absent when unlisted or unavailable. */
-    @Struct.field(TokenAmount, {optional: true}) declare lowest_listing_price?: TokenAmount
+    @Struct.field(ListingPrice, {optional: true}) declare lowest_listing_price?: ListingPrice
     @Struct.field(TemplateObject) declare template: TemplateObject
 }
 

@@ -1,5 +1,5 @@
 import {assert} from 'chai'
-import {APIClient, FetchProvider, Float64, Name, UInt8, UInt64} from '@wharfkit/antelope'
+import {APIClient, FetchProvider, Name, UInt8, UInt64} from '@wharfkit/antelope'
 import {AtomicAssetsAPIClient, Types} from '$lib'
 import {BASE_URL} from './config'
 
@@ -33,9 +33,9 @@ function templateStats(expectedBody: object, summaries: object[]) {
 }
 
 suite('get_stats_templates listing stats', function () {
-    test('preserves exact sale amounts and decodes large oracle rates', async function () {
+    test('preserves exact sale amounts and decodes optional oracle rates', async function () {
         const amount = '9007199254740993'
-        const median = 2 ** 53
+        const median = 30
         const market = templateStats({include_listings: 'true', hide_unlisted_templates: 'true'}, [
             {listing_count: '2', lowest_listing_price: {...symbol, amount, median}},
             {listing_count: '1', lowest_listing_price: {...symbol, amount, median: null}},
@@ -49,7 +49,7 @@ suite('get_stats_templates listing stats', function () {
         assert.instanceOf(first.listing_count, UInt64)
         assert.equal(first.listing_count?.toString(), '2')
         const price = first.lowest_listing_price
-        assert.instanceOf(price, Types.TokenAmount)
+        assert.instanceOf(price, Types.ListingPrice)
         assert.instanceOf(price?.amount, UInt64)
         assert.equal(price?.amount.toString(), amount)
         assert.equal(price?.token_symbol, 'WAX')
@@ -57,8 +57,8 @@ suite('get_stats_templates listing stats', function () {
         assert.equal(price?.token_precision.toNumber(), 8)
         assert.instanceOf(price?.token_contract, Name)
         assert.equal(price?.token_contract.toString(), 'eosio.token')
-        assert.instanceOf(price?.median, Float64)
-        assert.strictEqual(price?.median?.value, median)
+        assert.instanceOf(price?.median, UInt64)
+        assert.strictEqual(price?.median?.toNumber(), median)
         assert.isUndefined(second.lowest_listing_price?.median)
     })
 

@@ -925,13 +925,7 @@ export class MarketV1APIClient {
         order?: 'asc' | 'desc'
         sort?: 'volume' | 'sales'
     }) {
-        const {include_listings, hide_unlisted_templates, ...filters} = options
-        const bodyParams = buildBodyParams(filters)
-        // Older indexers ignore native JSON booleans in POST filters.
-        if (include_listings !== undefined) bodyParams.include_listings = String(include_listings)
-        if (hide_unlisted_templates !== undefined) {
-            bodyParams.hide_unlisted_templates = String(hide_unlisted_templates)
-        }
+        const bodyParams = buildBodyParams(options)
 
         return this.client.call({
             path: `/atomicmarket/v1/stats/templates`,

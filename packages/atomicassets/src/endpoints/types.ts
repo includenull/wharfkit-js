@@ -69,6 +69,8 @@ export class Token extends Struct {
 @Struct.type('token_amount')
 export class TokenAmount extends Token {
     @Struct.field(UInt64) declare amount: UInt64
+    /** Raw Delphi oracle rate, supplied as a JSON number for sales with a conversion pair. */
+    @Struct.field(Float64, {optional: true}) declare median?: Float64
 }
 
 @Struct.type('trading_pair')

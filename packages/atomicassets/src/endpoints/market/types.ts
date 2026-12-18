@@ -38,12 +38,6 @@ export class CollectionStat extends CollectionObject {
     @Struct.field(UInt64, {optional: true}) declare listings: UInt64
 }
 
-@Struct.type('template_listing_price')
-export class TemplateListingPrice extends TokenAmount {
-    /** Raw Delphi oracle rate when the sale uses a conversion pair. */
-    @Struct.field(UInt64, {optional: true}) declare median?: UInt64
-}
-
 @Struct.type('template_stat')
 export class TemplateStat extends Struct {
     @Struct.field(UInt64) declare volume: UInt64
@@ -52,8 +46,7 @@ export class TemplateStat extends Struct {
     /** Absent unless the server returned listing stats. Zero means unlisted. */
     @Struct.field(UInt64, {optional: true}) declare listing_count?: UInt64
     /** Full sale price, including the entire bundle. Absent when unlisted or unavailable. */
-    @Struct.field(TemplateListingPrice, {optional: true})
-    declare lowest_listing_price?: TemplateListingPrice
+    @Struct.field(TokenAmount, {optional: true}) declare lowest_listing_price?: TokenAmount
     @Struct.field(TemplateObject) declare template: TemplateObject
 }
 

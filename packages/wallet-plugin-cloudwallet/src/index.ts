@@ -3,7 +3,6 @@ import {
     Cancelable,
     cancelable,
     ChainId,
-    IdentityProof,
     LoginContext,
     PermissionLevel,
     PromptResponse,
@@ -20,13 +19,12 @@ import {
     WalletPluginSignResponse,
 } from '@wharfkit/session'
 
-import {popupLogin} from './login'
+import {buildLoginRequest, popupLogin, readIdentityProof} from './login'
 import {popupTransact} from './sign'
 import {WAXCloudWalletSigningResponse} from './types'
 import {validateModifications} from './utils'
 import defaultTranslations from './translations'
 import {WalletPluginCloudWalletOptions} from './interfaces'
-import {version} from './version'
 
 export class WalletPluginCloudWallet extends AbstractWalletPlugin implements WalletPlugin {
     /**
@@ -111,20 +109,8 @@ export class WalletPluginCloudWallet extends AbstractWalletPlugin implements Wal
         // Retrieve translation helper from the UI, passing the app ID
         const t = context.ui.getTranslate(this.id)
 
-        // Create common search parameters
-        const searchParams = new URLSearchParams()
-        searchParams.set('v', version)
-        const nonce = context.arbitrary['nonce']
-        if (nonce) {
-            const base64Nonce = btoa(nonce)
-            searchParams.set('n', base64Nonce)
-        }
-
-        // Fallback to popup login
-        const popupLoginUrl = new URL('/cloud-wallet/login', this.url)
-        popupLoginUrl.search = searchParams.toString()
-
-        const response = await popupLogin(t, popupLoginUrl.toString())
+        const request = buildLoginRequest(this.url, context, this.options?.identityProof)
+        const response = await popupLogin(t, request.url)
 
         // If failed due to no response or no verified response, throw error
         if (!response) {
@@ -139,10 +125,7 @@ export class WalletPluginCloudWallet extends AbstractWalletPlugin implements Wal
             )
         }
 
-        let identityProof: IdentityProof | undefined = undefined
-        if ((response as any)?.proof?.data?.signature) {
-            identityProof = IdentityProof.from((response as any)?.proof.data as any)
-        }
+        const identityProof = readIdentityProof(response.proof, request, context.chain.id)
         return new Promise((resolve) => {
             if (!context.chain) {
                 throw new Error('A chain must be selected to login with.')

@@ -17,9 +17,33 @@ const kit = new SessionKit({
 })
 ```
 
+### Requesting an IdentityProof
+
+Receiving an `IdentityProof` at login is opt-in. To request one on every Cloud Wallet login, configure the plugin when creating your SessionKit.
+
+```ts
+const kit = new SessionKit({
+    // ... your other options
+    walletPlugins: [new WalletPluginCloudWallet({identityProof: true})],
+})
+
+const {response} = await kit.login()
+const proof = response.identityProof
+```
+
+To override the plugin setting for a single login, pass `true` or `false` under `arbitrary.cloudwallet`.
+
+```ts
+await kit.login({arbitrary: {cloudwallet: {identityProof: true}}})
+```
+
+The proof scope is the SessionKit `appName` converted to an Antelope name. A truthy `arbitrary.nonce` always requests a proof and takes precedence as its scope, even when `identityProof` is false.
+
+Login fails if a requested proof is missing or if a returned proof's chain or scope does not match the request. Applications should still verify the signature and expiration against the signer's authority.
+
 ### Local Development
 
-If you need to modify the URL being used, which chains are supported, or alter the timeout, you can specify one or more of these paramaters during plugin initialization.  
+If you need to modify the URL being used, which chains are supported, or alter the timeout, you can specify one or more of these parameters during plugin initialization.
 These overrides are intended for local development and are not required for regular use.
 
 ```ts

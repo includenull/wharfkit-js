@@ -51,6 +51,7 @@
         "expired": "The request expired, please try again.",
         "invalid_response": "Invalid response from Anchor, must contain link_ch, link_key, link_name and cid flags.",
         "not_completed": "The request was not completed.",
+        "transaction_mismatch": "The transaction returned by Anchor does not match the one it signed.",
         "cancelled": "The request was cancelled from Anchor."
     }
 }

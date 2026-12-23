@@ -262,6 +262,36 @@ suite('native signing request', function () {
         return [request, clone.returnValues[0]]
     }
 
+    async function signWithCallbackTx(tx: (id: string) => string) {
+        const resolved = await ResolvedSigningRequest.fromPayload(mockCallbackPayload, {zlib})
+        const payload = {...mockCallbackPayload, tx: tx(String(resolved.transaction.id))}
+        return makeTransport({
+            send: sinon.stub().resolves(undefined as any),
+            waitForCallback: sinon.stub().resolves(payload),
+        }).sign(
+            {...makeSameDeviceData(), sameDevice: false},
+            makeResolved(),
+            makeTransactContext(makeMockUI())
+        )
+    }
+
+    test('accepts a callback whose transaction id matches the returned request', async function () {
+        for (const tx of [(id: string) => id, (id: string) => id.toUpperCase()]) {
+            const response = await signWithCallbackTx(tx)
+            assert.lengthOf(response.signatures, 1)
+        }
+    })
+
+    test('rejects a callback whose transaction id differs from the returned request', async function () {
+        let message = ''
+        try {
+            await signWithCallbackTx(() => TXID)
+        } catch (error: any) {
+            message = error.message
+        }
+        assert.include(message, 'does not match')
+    })
+
     test('tells the wallet not to modify when modification is disallowed', async function () {
         for (const request of await requestsSentWith(false)) {
             assert.isTrue(request.getInfoKey('no_modify', 'bool'))

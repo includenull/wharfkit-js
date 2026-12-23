@@ -43,6 +43,7 @@
     "error": {
         "cancelled": "请求已从Anchor取消。",
         "not_completed": "此请求未完成。",
+        "transaction_mismatch": "Anchor返回的交易与其签名的交易不一致。",
         "invalid_response": "无效的Anchor响应，必须包含link_ch, link_key, link_name和cid标识符。",
         "expired": "请求已过期，请重试。"
     },

@@ -373,6 +373,17 @@ export class NativeTransport {
                 context.esrOptions
             )
 
+            if (
+                String(callbackResponse.tx).toLowerCase() !== String(resolvedRequest.transaction.id)
+            ) {
+                throw new Error(
+                    t('error.transaction_mismatch', {
+                        default:
+                            'The transaction returned by Anchor does not match the one it signed.',
+                    })
+                )
+            }
+
             return {
                 signatures: extractSignaturesFromCallback(callbackResponse),
                 resolved: resolvedRequest,

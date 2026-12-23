@@ -495,7 +495,7 @@ export class Session {
                 options?.transactPluginsOptions || this.transactPluginsOptions
 
             // A flag to determine whether or not the request can be modified by the beforeSign hooks or wallet plugins
-            let allowModify =
+            const allowModify =
                 options && typeof options.allowModify !== 'undefined'
                     ? options.allowModify
                     : this.allowModify
@@ -508,6 +508,7 @@ export class Session {
             // The context object for this transaction
             const context = new TransactContext({
                 abiCache,
+                allowModify,
                 appName: this.appName,
                 chain: this.chain,
                 client: this.client,
@@ -561,10 +562,10 @@ export class Session {
 
                 if (response) {
                     // Save revision history for developers to debug modifications to requests.
-                    result.revisions.addRevision(response, String(hook), allowModify)
+                    result.revisions.addRevision(response, String(hook), context.allowModify)
 
                     // If modification is allowed, change the current request.
-                    if (allowModify) {
+                    if (context.allowModify) {
                         request = await this.updateRequest(request, response.request, abiCache)
                     }
 
@@ -572,7 +573,7 @@ export class Session {
                         // If signatures were returned, append them
                         result.signatures = [...result.signatures, ...response.signatures]
                         // Disable any further modifications to the request if the request was signed
-                        allowModify = false
+                        context.disallowModify()
                     }
                 }
             }
@@ -602,7 +603,7 @@ export class Session {
                 const {resolved} = walletResponse
                 const requestWasModified = !result.resolved.transaction.equals(resolved.transaction)
                 if (requestWasModified) {
-                    if (allowModify) {
+                    if (context.allowModify) {
                         result.request = resolved.request
                         result.resolved = resolved
                         result.transaction = resolved.resolvedTransaction
@@ -707,6 +708,7 @@ export class Session {
         // Create a TransactContext for the WalletPlugin to use
         const context = new TransactContext({
             abiCache: this.abiCache,
+            allowModify: false,
             chain: this.chain,
             client: this.client,
             createRequest: (args: TransactArgs) => this.createRequest(args, this.abiCache),

@@ -8,7 +8,7 @@ import sinon from 'sinon'
 import * as zlib from 'pako'
 
 import {NativeTransport} from '$lib/transports/native'
-import {mockCallbackPayload} from '$test/utils/mock-esr'
+import {mockCallbackPayload, mockSigningRequest} from '$test/utils/mock-esr'
 import {makeMockUI} from '$test/utils/mock-ui'
 
 const jungle4 = ChainDefinition.from({
@@ -232,5 +232,47 @@ suite('native signing handoff', function () {
         assert.equal(message, 'buoy unavailable', 'the delivery error surfaces')
         assert.equal(cancelCount, 1, 'the prompt was cancelled')
         assert.equal(window.location.href, PAGE_URL, 'the app was never launched')
+    })
+})
+
+suite('native signing request', function () {
+    this.timeout(10 * 1000)
+
+    setup(function () {
+        window.location.href = PAGE_URL
+    })
+
+    teardown(function () {
+        sinon.restore()
+        window.localStorage.removeItem(HANDOFF_KEY)
+    })
+
+    async function requestsSentWith(allowModify?: boolean) {
+        const request = mockSigningRequest.clone()
+        const clone = sinon.spy(request, 'clone')
+        const context = makeTransactContext(makeMockUI())
+        context.createRequest = async () => request
+        if (allowModify !== undefined) {
+            context.allowModify = allowModify
+        }
+        makeTransport({send: sinon.stub().resolves(undefined as any)})
+            .sign(makeSameDeviceData(), makeResolved(), context)
+            .catch(() => undefined)
+        await settle()
+        return [request, clone.returnValues[0]]
+    }
+
+    test('tells the wallet not to modify when modification is disallowed', async function () {
+        for (const request of await requestsSentWith(false)) {
+            assert.isTrue(request.getInfoKey('no_modify', 'bool'))
+        }
+    })
+
+    test('leaves the request unmarked when modification is allowed', async function () {
+        for (const allowModify of [true, undefined]) {
+            for (const request of await requestsSentWith(allowModify)) {
+                assert.isUndefined(request.getRawInfoKey('no_modify'))
+            }
+        }
     })
 })

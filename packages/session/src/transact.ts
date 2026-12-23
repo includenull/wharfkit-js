@@ -63,6 +63,7 @@ export type TransactHookResponseType = TransactHookResponse | void
  */
 export interface TransactContextOptions {
     abiCache: ABICacheInterface
+    allowModify?: boolean
     appName?: NameType
     chain: ChainDefinition
     client: APIClient
@@ -98,9 +99,11 @@ export class TransactContext {
     readonly storage?: SessionStorage
     readonly transactPluginsOptions: TransactPluginsOptions
     readonly ui?: UserInterface
+    private _allowModify: boolean
 
     constructor(options: TransactContextOptions) {
         this.abiCache = options.abiCache
+        this._allowModify = options.allowModify !== false
         this.appName = String(options.appName)
         this.chain = options.chain
         this.client = options.client
@@ -119,6 +122,14 @@ export class TransactContext {
 
     get accountName(): Name {
         return this.permissionLevel.actor
+    }
+
+    get allowModify(): boolean {
+        return this._allowModify
+    }
+
+    disallowModify() {
+        this._allowModify = false
     }
 
     get permissionName(): Name {

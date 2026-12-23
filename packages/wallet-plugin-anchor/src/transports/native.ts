@@ -202,6 +202,9 @@ export class NativeTransport {
         const modifiedRequest = await context.createRequest({transaction: resolved.transaction})
 
         modifiedRequest.setInfoKey('link', LinkInfo.from({expiration}))
+        if (context.allowModify === false) {
+            modifiedRequest.setInfoKey('no_modify', true)
+        }
 
         const callback = setTransactionCallback(modifiedRequest, this.options.buoyUrl)
 

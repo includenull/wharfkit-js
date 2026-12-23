@@ -382,6 +382,106 @@ suite('transact', function () {
                 )
                 assert.lengthOf(result.transaction!.actions, 2)
             })
+            suite('wallet plugin context', function () {
+                async function allowModifySeenByWallet(
+                    run: (session: Session) => Promise<unknown>,
+                    sessionOptions = mockSessionOptions
+                ): Promise<boolean[]> {
+                    const walletPlugin = makeWallet()
+                    const sign = walletPlugin.sign.bind(walletPlugin)
+                    const seen: boolean[] = []
+                    walletPlugin.sign = async (resolved, context) => {
+                        seen.push(context.allowModify)
+                        return sign(resolved, context)
+                    }
+                    await run(new Session({...mockSessionArgs, walletPlugin}, sessionOptions))
+                    return seen
+                }
+                test('allowed by default', async function () {
+                    const seen = await allowModifySeenByWallet((session) =>
+                        session.transact({action: makeMockAction()}, {broadcast: false})
+                    )
+                    assert.deepEqual(seen, [true])
+                })
+                test('disallowed by the transact call', async function () {
+                    const seen = await allowModifySeenByWallet((session) =>
+                        session.transact(
+                            {action: makeMockAction()},
+                            {allowModify: false, broadcast: false}
+                        )
+                    )
+                    assert.deepEqual(seen, [false])
+                })
+                test('disallowed by the session', async function () {
+                    const seen = await allowModifySeenByWallet(
+                        (session) =>
+                            session.transact({action: makeMockAction()}, {broadcast: false}),
+                        {...mockSessionOptions, allowModify: false}
+                    )
+                    assert.deepEqual(seen, [false])
+                })
+                test('disallowed once a plugin has signed the request', async function () {
+                    const cosigner = {
+                        id: 'mock-cosigner',
+                        register(context) {
+                            context.addHook(TransactHookTypes.beforeSign, async (request) => ({
+                                request,
+                                signatures: [
+                                    Signature.from(
+                                        'SIG_K1_K4nkCupUx3hDXSHq4rhGPpDMPPPjJyvmF3M6j7ppYUzkR3L93endwnxf3YhJSG4SSvxxU1ytD8hj39kukTeYxjwy5H3XNJ'
+                                    ),
+                                ],
+                            }))
+                        },
+                    }
+                    const seen = await allowModifySeenByWallet((session) =>
+                        session.transact(
+                            {action: makeMockAction()},
+                            {broadcast: false, transactPlugins: [cosigner]}
+                        )
+                    )
+                    assert.deepEqual(seen, [false])
+                })
+                test('allowed after a plugin returns an empty signature list', async function () {
+                    const seen = await allowModifySeenByWallet((session) =>
+                        session.transact(
+                            {action: makeMockAction()},
+                            {broadcast: false, transactPlugins: [new MockTransactPlugin()]}
+                        )
+                    )
+                    assert.deepEqual(seen, [true])
+                })
+                test('stays disallowed for the rest of the call', async function () {
+                    const {session} = await mockData()
+                    let seen: boolean | undefined
+                    const plugin = {
+                        id: 'mock-relock',
+                        register(context) {
+                            context.addHook(TransactHookTypes.beforeSign, async () => {
+                                context.disallowModify()
+                                try {
+                                    context.allowModify = true
+                                } catch {
+                                    // read-only
+                                }
+                                seen = context.allowModify
+                            })
+                        },
+                    }
+                    await session.transact(
+                        {action: makeMockAction()},
+                        {broadcast: false, transactPlugins: [plugin]}
+                    )
+                    assert.isFalse(seen)
+                })
+                test('disallowed for signTransaction', async function () {
+                    const {transaction} = await mockData()
+                    const seen = await allowModifySeenByWallet((session) =>
+                        session.signTransaction(transaction)
+                    )
+                    assert.deepEqual(seen, [false])
+                })
+            })
         })
         suite('broadcast', function () {
             test('default: true', async function () {

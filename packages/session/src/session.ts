@@ -738,6 +738,14 @@ export class Session {
             resolvedRequest,
             context
         )
+        if (
+            walletResponse.resolved &&
+            !resolvedRequest.transaction.equals(walletResponse.resolved.transaction)
+        ) {
+            throw new Error(
+                `The ${this.walletPlugin.metadata.name} plugin modified the transaction when it was not allowed to.`
+            )
+        }
         // Return the array of signature
         return walletResponse.signatures
     }

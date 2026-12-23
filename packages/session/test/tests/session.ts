@@ -9,12 +9,14 @@ import {
     PermissionLevel,
     Signature,
     TimePointSec,
+    Transaction,
 } from '@wharfkit/antelope'
+import {ResolvedSigningRequest} from '@wharfkit/signing-request'
 
 import {mockFetch} from '@wharfkit/mock-data'
 import {MockTransactPlugin, MockTransactResourceProviderPlugin} from '@wharfkit/mock-data'
 import {nodejsUsage} from './use-cases/general/nodejs'
-import {makeMockAction} from '@wharfkit/mock-data'
+import {makeMockAction, makeMockTransaction} from '@wharfkit/mock-data'
 import {makeWallet} from '@wharfkit/mock-data'
 import {mockPermissionLevel} from '@wharfkit/mock-data'
 import {MockUserInterface} from '@wharfkit/mock-data'
@@ -511,6 +513,39 @@ suite('session', function () {
             // Ensure data is good
             assert.isArray(signatures)
             assert.instanceOf(signatures[0], Signature)
+        })
+        suite('wallet returns its own transaction', function () {
+            async function signWithWalletReturning(delay_sec: number) {
+                const walletPlugin = makeWallet()
+                const sign = walletPlugin.sign.bind(walletPlugin)
+                walletPlugin.sign = async (resolved, context) => ({
+                    ...(await sign(resolved, context)),
+                    resolved: new ResolvedSigningRequest(
+                        resolved.request,
+                        resolved.signer,
+                        Transaction.from({...resolved.transaction, delay_sec}),
+                        resolved.resolvedTransaction,
+                        resolved.chainId
+                    ),
+                })
+                const session = new Session({...mockSessionArgs, walletPlugin}, {fetch: mockFetch})
+                const info = await makeClient().v1.chain.get_info()
+                return session.signTransaction(makeMockTransaction(info))
+            }
+            test('returns the signatures when it matches', async function () {
+                const signatures = await signWithWalletReturning(0)
+                assert.instanceOf(signatures[0], Signature)
+            })
+            test('throws when it differs', async function () {
+                let error
+                try {
+                    await signWithWalletReturning(1)
+                } catch (err) {
+                    error = err
+                }
+                assert.instanceOf(error, Error)
+                assert.include(error.message, 'modified the transaction')
+            })
         })
     })
     suite('setEndpoint', function () {

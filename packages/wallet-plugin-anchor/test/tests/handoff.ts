@@ -153,6 +153,7 @@ suite('native signing handoff', function () {
         assert.equal(stored.chainId, String(jungle4.id))
         assert.equal(stored.actor, 'wharfkit1131')
         assert.equal(stored.permission, 'test')
+        assert.isTrue(stored.allowModify)
         assert.isString(stored.expiresAt)
         assert.equal(stored.callback.service, 'https://cb.anchor.link')
         assert.isString(stored.callback.channel)
@@ -164,6 +165,21 @@ suite('native signing handoff', function () {
         resolveCallback(mockCallbackPayload)
         await signing
         assert.isNull(window.localStorage.getItem(HANDOFF_KEY), 'cleared after completion')
+    })
+
+    test('the stored handoff records that modification is disallowed', async function () {
+        const context = makeTransactContext(makeMockUI())
+        context.allowModify = false
+        makeTransport({
+            send: sinon.stub().resolves(undefined as any),
+            generateReturnUrl: sinon.stub().returns(RETURN_URL),
+            waitForCallback: sinon.stub().returns(new Promise(() => {})),
+        })
+            .sign(makeSameDeviceData(), makeResolved(), context)
+            .catch(() => undefined)
+        await settle()
+
+        assert.isFalse(JSON.parse(window.localStorage.getItem(HANDOFF_KEY)!).allowModify)
     })
 
     test('a cross-page return keeps the immediate callback connection', async function () {

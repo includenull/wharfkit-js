@@ -26,6 +26,7 @@ export interface TransactionHandoff {
     actor: string
     permission: string
     expiresAt: string
+    allowModify?: boolean
 }
 
 function isCallbackChannel(value: unknown): value is CallbackChannel {
@@ -45,7 +46,8 @@ function isTransactionHandoff(value: unknown): value is TransactionHandoff {
         typeof candidate.chainId === 'string' &&
         typeof candidate.actor === 'string' &&
         typeof candidate.permission === 'string' &&
-        typeof candidate.expiresAt === 'string'
+        typeof candidate.expiresAt === 'string' &&
+        (candidate.allowModify === undefined || typeof candidate.allowModify === 'boolean')
     )
 }
 
@@ -196,7 +198,8 @@ export function receiveReturnedTransaction(options: {
                 abiProvider: options.abiProvider,
             })
             if (
-                String(resolved.transaction.id) !== handoff.transactionId ||
+                (!handoff.allowModify &&
+                    String(resolved.transaction.id) !== handoff.transactionId) ||
                 String(resolved.chainId) !== handoff.chainId ||
                 String(resolved.signer.actor) !== handoff.actor ||
                 String(resolved.signer.permission) !== handoff.permission

@@ -294,6 +294,7 @@ export class NativeTransport {
                       actor: String(context.permissionLevel.actor),
                       permission: String(context.permissionLevel.permission),
                       expiresAt: expiration.toISOString(),
+                      allowModify: context.allowModify !== false,
                   }
                 : null
 

@@ -2,12 +2,15 @@ import {expect} from 'chai'
 import sinon from 'sinon'
 import * as buoy from '@greymass/buoy'
 import {
+    ABI,
     Checksum256,
     PermissionLevel,
     PrivateKey,
     ResolvedSigningRequest,
+    SigningRequest,
     Transaction,
 } from '@wharfkit/session'
+import * as zlib from 'pako'
 
 import {
     clearTransactionHandoff,
@@ -250,6 +253,10 @@ suite('handoff', () => {
             storage.setItem(HANDOFF_KEY, JSON.stringify({version: 2}))
             expect(findReturnedTransactionHandoff('https://example.com/', 0, storage)).to.be.null
             expect(storage.length).to.equal(0)
+
+            storage.setItem(HANDOFF_KEY, JSON.stringify({...makeHandoff(), allowModify: 'yes'}))
+            expect(findReturnedTransactionHandoff('https://example.com/', 0, storage)).to.be.null
+            expect(storage.length).to.equal(0)
         })
 
         test('does not let an old page clear a newer handoff', () => {
@@ -363,6 +370,92 @@ suite('handoff', () => {
             })
             expect(error?.message).to.equal('Cancelled')
             expect(storage.length).to.equal(0)
+        })
+
+        suite('cosigned reply', () => {
+            const abi = ABI.from({
+                structs: [{name: 'empty', base: '', fields: []}],
+                actions: [
+                    {name: 'ping', type: 'empty', ricardian_contract: ''},
+                    {name: 'noop', type: 'empty', ricardian_contract: ''},
+                ],
+            })
+            const abiProvider = {getAbi: async () => abi}
+            const signer = {actor: 'example', permission: 'active'}
+            const header = {
+                expiration: '2026-08-15T08:00:00',
+                ref_block_num: 1,
+                ref_block_prefix: 2,
+            }
+            const ping = {account: 'someapp', name: 'ping', authorization: [signer], data: ''}
+            const noop = {
+                account: 'greymassnoop',
+                name: 'noop',
+                authorization: [{actor: 'greymassfuel', permission: 'cosign'}],
+                data: '',
+            }
+            const requested = Transaction.from({...header, actions: [ping]})
+            const cosigned = Transaction.from({...header, actions: [noop, ping]})
+
+            async function receiveCosigned(overrides: Partial<TransactionHandoff>) {
+                const handoff = makeHandoff({transactionId: String(requested.id), ...overrides})
+                const request = await SigningRequest.create(
+                    {transaction: cosigned, chainId: handoff.chainId},
+                    {zlib, abiProvider}
+                )
+                request.setCallback('https://cb.anchor.link/x', true)
+                const resolved = request.resolve(await request.fetchAbis(), signer)
+                const digest = cosigned.signingDigest(handoff.chainId)
+                const signatures = [0, 1].map(() =>
+                    String(PrivateKey.generate('K1').signDigest(digest))
+                )
+                const payload = {
+                    ...resolved.getCallback([signatures[0]])!.payload,
+                    sig1: signatures[1],
+                }
+                storeTransactionHandoff(handoff, storage)
+                const pending = receiveReturnedTransaction({
+                    currentUrl: handoff.returnUrl,
+                    now: Date.parse('2026-08-15T07:59:00Z'),
+                    storage,
+                    WebSocket: MockWebSocket as unknown as typeof WebSocket,
+                    receive: sinon
+                        .stub()
+                        .resolves(JSON.stringify(payload)) as unknown as typeof buoy.receive,
+                    abiProvider,
+                })
+                if (!pending) throw new Error('Expected a returned transaction')
+                return {signed: await pending, signatures}
+            }
+
+            async function rejection(overrides: Partial<TransactionHandoff>) {
+                let message = ''
+                await receiveCosigned(overrides).catch((err) => {
+                    message = err.message
+                })
+                return message
+            }
+
+            test('is returned when the request allowed modification', async () => {
+                const {signed, signatures} = await receiveCosigned({allowModify: true})
+                expect(String(signed.id)).to.equal(String(cosigned.id))
+                expect(signed.signatures.map(String)).to.deep.equal(signatures)
+                expect(storage.length).to.equal(0)
+            })
+
+            test('is rejected when the request did not allow modification', async () => {
+                for (const overrides of [{allowModify: false}, {}]) {
+                    expect(await rejection(overrides)).to.equal(
+                        'Anchor returned a different transaction'
+                    )
+                }
+            })
+
+            test('is rejected for another signer even when modification was allowed', async () => {
+                expect(await rejection({allowModify: true, actor: 'someoneelse'})).to.equal(
+                    'Anchor returned a different transaction'
+                )
+            })
         })
 
         test('rejects a callback for a different transaction', async () => {

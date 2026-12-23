@@ -368,6 +368,20 @@ suite('transact', function () {
                     assert.fail('Transaction with actions was not returned in result.')
                 }
             })
+            test('an empty signature list leaves the request open to later plugins', async function () {
+                const {action, session} = await mockData()
+                const result = await session.transact(
+                    {action},
+                    {
+                        broadcast: false,
+                        transactPlugins: [
+                            new MockTransactPlugin(),
+                            new MockTransactResourceProviderPlugin(),
+                        ],
+                    }
+                )
+                assert.lengthOf(result.transaction!.actions, 2)
+            })
         })
         suite('broadcast', function () {
             test('default: true', async function () {

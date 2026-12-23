@@ -568,7 +568,7 @@ export class Session {
                         request = await this.updateRequest(request, response.request, abiCache)
                     }
 
-                    if (response.signatures) {
+                    if (response.signatures?.length) {
                         // If signatures were returned, append them
                         result.signatures = [...result.signatures, ...response.signatures]
                         // Disable any further modifications to the request if the request was signed
